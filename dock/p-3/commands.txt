@@ -1,0 +1,7 @@
+# Run from the same folder as hello.c
+
+# Linux/macOS:
+docker run --rm -v "$PWD":/src -w /src gcc sh -c "gcc hello.c -o hello && ./hello"
+
+# Windows PowerShell:
+docker run --rm -v "${PWD}:/src" -w /src gcc sh -c "gcc hello.c -o hello && ./hello"

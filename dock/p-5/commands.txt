@@ -1,0 +1,4 @@
+docker build -t quiz .
+docker run -d -p 8084:80 quiz
+
+Open http://localhost:8084 and click the buttons.

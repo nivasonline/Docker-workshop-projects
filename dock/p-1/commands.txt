@@ -1,0 +1,2 @@
+docker build -t guess .
+docker run -it guess

@@ -1,0 +1,8 @@
+docker build -t todo .
+docker run -d -p 5002:5000 todo
+
+# Add a task, then view the list:
+# http://localhost:5002/add/Study
+# http://localhost:5002/
+
+# Note: tasks are stored in memory and disappear when the container restarts.

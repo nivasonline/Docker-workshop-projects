@@ -1,0 +1,4 @@
+docker build -t nodeapp .
+docker run -d -p 3000:3000 nodeapp
+
+Open http://localhost:3000

@@ -1,0 +1,107 @@
+# ==============================================================================
+# Docker Compose Configuration: MySQL 8.4 + phpMyAdmin
+# ==============================================================================
+# Note: Modern Docker Compose (Compose V2+) does not need a top-level
+# "version:" field; omitting it avoids deprecation warnings.
+#
+# All secrets and configurable settings are loaded automatically from ".env"
+# in the same directory as this file.
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # Service 1: MySQL Database Server
+  # ----------------------------------------------------------------------------
+  mysql:
+    # Official MySQL 8.4 image from Docker Hub
+    image: mysql:8.4
+
+    # Fixed container name for easier inspection and CLI access (docker exec)
+    container_name: mysql-db
+
+    # Automatically restart unless you explicitly run "docker compose stop" or "down"
+    restart: unless-stopped
+
+    # Load database name and credentials from .env (never hardcoded here)
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-college}
+      MYSQL_USER: ${MYSQL_USER:?MYSQL_USER must be set in .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set in .env}
+
+    # Document port 3306 for container-to-container communication ONLY.
+    # We intentionally omit "ports:" so MySQL is NOT exposed to your host machine.
+    expose:
+      - "3306"
+
+    # Persistent storage & first-time database initialization
+    volumes:
+      # Named volume: keeps database tables and rows safe across restarts/rebuilds
+      - mysql-data:/var/lib/mysql
+      # Read-only mount: runs init.sql once when mysql-data is created empty
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    # Attach to our custom internal bridge network
+    networks:
+      - db-network
+
+    # Health check verifies MySQL is ready to accept TCP connections before
+    # phpMyAdmin starts. Using 127.0.0.1 ensures TCP is up (after init.sql runs).
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -u root --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ----------------------------------------------------------------------------
+  # Service 2: phpMyAdmin Web UI
+  # ----------------------------------------------------------------------------
+  phpmyadmin:
+    # Official phpMyAdmin image from Docker Hub
+    image: phpmyadmin:latest
+
+    # Fixed container name for easy identification
+    container_name: phpmyadmin
+
+    # Automatically restart unless explicitly stopped
+    restart: unless-stopped
+
+    # Wait until the mysql service passes its health check before starting
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+    # Tell phpMyAdmin to connect to MySQL using the Compose service name ("mysql")
+    # over the internal Docker bridge network (db-network).
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+
+    # Publish container port 80 to host port 8080 (configurable via .env)
+    # Access in your browser at: http://localhost:8080
+    ports:
+      - "${PHPMYADMIN_PORT:-8080}:80"
+
+    # Attach to the exact same custom bridge network as MySQL so DNS works
+    networks:
+      - db-network
+
+# ------------------------------------------------------------------------------
+# Custom Docker Bridge Network
+# ------------------------------------------------------------------------------
+# Containers on a user-defined bridge network can resolve each other by service
+# name (e.g., phpMyAdmin connects to hostname "mysql" instead of an IP address).
+networks:
+  db-network:
+    name: db-network
+    driver: bridge
+
+# ------------------------------------------------------------------------------
+# Persistent Named Volume
+# ------------------------------------------------------------------------------
+# Managed by Docker so database files survive container stops, restarts, and
+# "docker compose down" (unless you explicitly pass the "-v" flag).
+volumes:
+  mysql-data:
+    name: mysql-data
